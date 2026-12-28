@@ -1,6 +1,12 @@
 # Flip 7 — Tracker & Game
 
-A [Flip 7](https://theop.games/products/flip-7) companion with four modes:
+**▶ Play it live: https://arj1211.github.io/flip-7-game-tracker/**
+
+A [Flip 7](https://theop.games/products/flip-7) companion with four modes,
+built as a static site with no backend — including online multiplayer where
+players in different households join by room code. That last part took three
+attempts and two architecture changes; the full story is documented below,
+failures included.
 
 - **Score tracker** — playing with real cards? Add 2–12 players, punch in
   each round's points (one-tap **Bust** buttons; blanks count as 0), and
@@ -12,15 +18,101 @@ A [Flip 7](https://theop.games/products/flip-7) companion with four modes:
 - **Local multiplayer** — 2–12 named players sharing one device,
   pass-and-play with a turn indicator.
 - **Online multiplayer** — create a room, share the 5-character code (or
-  the `?room=CODE` join link), and friends join from their own devices.
+  the `?room=CODE` join link), and friends join from their own devices,
+  on their own networks.
 
 First to the target score (200 by default) at the end of a round wins.
 
+## The build story
+
+This project was built in four phases, each documented as a technical
+deep-dive — design decisions, tradeoffs, what failed and why:
+
+1. **[Phase 1 — The tracker](docs/phases/01-tracker.md)** — derived state,
+   local-first persistence, and a GitHub permissions debugging story.
+2. **[Phase 2 — The engine](docs/phases/02-engine.md)** — Flip 7 rules as a
+   pure state machine: pending decisions, injected randomness, 200 simulated
+   games as a rule oracle.
+3. **[Phase 3 — WebRTC and the NAT wall](docs/phases/03-webrtc-failure.md)**
+   — online play that passed every test and failed across households.
+   STUN, TURN, and stale public credentials.
+4. **[Phase 4 — The MQTT relay](docs/phases/04-mqtt-relay.md)** — outbound
+   connections, broker cycling, port-443 brokers, and the cross-network
+   acceptance test that finally passed.
+
+Plus: **[architecture overview](docs/architecture.md)** (layers, dataflow,
+security model, scaling path),
+**[architecture decision records](docs/adr/)**, and an
+**[interview Q&A](docs/interview-qa.md)** covering cheating, scale,
+reconnection, cost, and limitations.
+
+## Architecture in one diagram
+
+The rules live in one pure, framework-free engine; every mode is a different
+way of feeding intents into it. Dependencies point down only — which is why
+the online transport could be ripped out and replaced (WebRTC → MQTT)
+without touching game logic.
+
+```mermaid
+flowchart TD
+    UI["UI (React)<br/>App · Tracker · GameTable · Online · LocalGame"]
+    SESS["Sessions — intent validation + state ownership<br/>LocalSession · HostSession · GuestSession"]
+    TRANS["Transport (online only)<br/>mqttTransport.ts → public MQTT brokers over WSS"]
+    ENG["Engine — pure rules, no I/O<br/>engine.ts"]
+    BOTS["Bots — policy over engine state<br/>bots.ts"]
+    TRACK["Tracker domain + persistence<br/>domain.ts · storage.ts (localStorage)"]
+
+    UI --> SESS
+    UI --> TRACK
+    SESS --> TRANS
+    SESS --> ENG
+    SESS --> BOTS
+    BOTS --> ENG
+```
+
+```text
+src/
+  App.tsx              Home / mode select, setup screens, ?room= deep link
+  Tracker.tsx          Score tracker UI
+  domain.ts            Tracker model, validation, derived stats
+  storage.ts           Tracker localStorage persistence (shape-guarded)
+  Celebration.tsx      Canvas confetti + fireworks for winner screens
+  game/
+    engine.ts          Pure Flip 7 engine: deck, dealing, turns, actions,
+                       pending target decisions, scoring, seeded RNG
+    bots.ts            Bot hit/stay thresholds and target choices
+    protocol.ts        Transport-agnostic online host/guest sessions
+    localSession.ts    Local intent layer (bots + pass-and-play)
+    GameTable.tsx      Shared game table UI (hands, controls, log, summary)
+    LocalGame.tsx      Bots + pass-and-play UI over LocalSession
+    mqttTransport.ts   MQTT-over-WSS relay transport (public brokers)
+    Online.tsx         Thin UI adapter over protocol.ts + mqttTransport.ts
+    *.test.ts(x)       Unit, simulation, protocol, transport, UI tests
+tests/e2e/             Playwright e2e play tests
+scripts/mqtt-smoke.mjs Live broker reachability check (round-trip per broker)
+docs/                  Architecture, phase deep-dives, ADRs, interview Q&A
+```
+
+Key properties:
+
+- **Engine is pure and serializable.** Functions clone state, run a small
+  "advance" loop (dealing, Flip Three draws, queued actions, turn order),
+  and pause with an explicit `pending` decision whenever a player must pick
+  a target. Randomness is injected, so every rule is deterministically
+  testable.
+- **Host is authoritative online.** Deck order never leaves the host's tab
+  (broadcasts carry only a card count); guests send intents, the host
+  validates and broadcasts full public state.
+- **Tracker stores facts, derives views.** Totals, standings, and winner are
+  computed from round rows, never cached — editing history can never desync
+  the leaderboard. Data lives only in the browser's `localStorage`;
+  playable games are not persisted.
+
 ## How online rooms work
 
-There is no backend of our own — the app deploys as a static site
-(GitHub Pages). Online play relays messages through **public MQTT
-brokers** over secure WebSockets (`src/game/mqttTransport.ts`):
+There is no backend of mine — the app deploys as a static site (GitHub
+Pages). Online play relays messages through **public MQTT brokers** over
+secure WebSockets (`src/game/mqttTransport.ts`):
 
 - The **host is authoritative**: the game engine, including deck order,
   lives only in the host's browser tab. Guests send intents
@@ -35,7 +127,8 @@ brokers** over secure WebSockets (`src/game/mqttTransport.ts`):
   Shiftr's), because many networks and proxies block outbound
   connections to nonstandard ports; EMQX (8084) and HiveMQ (8884) are
   fallbacks. This replaced an earlier PeerJS/WebRTC transport, which
-  timed out across households because free TURN relays are unreliable.
+  timed out across households because free TURN relays are unreliable
+  ([Phase 3](docs/phases/03-webrtc-failure.md) has the autopsy).
 - Rooms live on topics namespaced by the 5-character room code
   (`flip7/v1/<CODE>/…`). The host claims the code by publishing a
   retained presence message (retrying with a new code on collision);
@@ -78,7 +171,7 @@ at the end of a round where someone is at or over the target; the highest
 total wins, and a tie at the top plays another round. If the deck runs
 out mid-round, it is rebuilt excluding cards in hands.
 
-## Run it
+## Run it locally
 
 ```sh
 npm install
@@ -90,7 +183,9 @@ npm run preview  # preview the production build
 
 ## Testing
 
-Testing is layered; everything except e2e runs in `npm test` (~6s):
+74 unit/integration tests + 5 Playwright e2e, all green in CI on every PR
+(lint, typecheck, coverage, build, and e2e as separate checks; deploy is
+gated on them):
 
 - **Unit** (`src/game/engine.test.ts`, `src/domain.test.ts`) — deck
   composition, busts, Second Chance save/pass/discard, Freeze, Flip Three
@@ -133,55 +228,24 @@ Testing is layered; everything except e2e runs in `npm test` (~6s):
   npm run test:e2e
   ```
 
-  E2E does not run in the deploy workflow (it needs a browser install
-  step); see `docs/ci/` for a proposed CI workflow that includes it,
-  plus branch-protection recommendations.
+Automated tests are necessary, not sufficient: both online failures
+(WebRTC NAT traversal, blocked broker ports) were invisible to the suite
+and caught by live cross-network play tests against the deployed site.
+That story is [Phase 3](docs/phases/03-webrtc-failure.md) and
+[Phase 4](docs/phases/04-mqtt-relay.md).
 
 ## Deploy
 
-The repo ships a GitHub Actions workflow (`.github/workflows/deploy.yml`)
-that tests, builds, and deploys to GitHub Pages on every push to `main`.
-Enable it once under **Settings → Pages → Source: GitHub Actions**. Vite is
-configured with a relative base path, so the build also works from any
-static host or sub-path. Online rooms need no server configuration.
+The repo ships GitHub Actions workflows: CI (lint, typecheck, coverage,
+build, Playwright e2e) on pull requests, and deploy to GitHub Pages on
+every push to `main`, gated on the same checks. Enable Pages once under
+**Settings → Pages → Source: GitHub Actions**. Vite is configured with a
+relative base path, so the build also works from any static host or
+sub-path. Online rooms need no server configuration. Proposed workflow
+sources are mirrored in `docs/ci/` (workflow files themselves must be added
+manually — see [Phase 1](docs/phases/01-tracker.md#what-failed)).
 
-## Architecture
+## Tech stack
 
-```text
-src/
-  App.tsx            Home / mode select, setup screens, ?room= deep link
-  Tracker.tsx        Score tracker UI (unchanged from v1)
-  domain.ts          Tracker model, validation, derived stats
-  storage.ts         Tracker localStorage persistence (shape-guarded)
-  Celebration.tsx    Canvas confetti + fireworks for winner screens
-  game/
-    engine.ts        Pure Flip 7 engine: deck, dealing, turns, actions,
-                     pending target decisions, scoring, seeded RNG
-    bots.ts          Bot hit/stay thresholds and target choices
-    engine.test.ts   Engine + bot unit tests (Vitest)
-    simulation.test.ts  Bot-vs-bot simulations + scripted local games
-    protocol.ts      Transport-agnostic online host/guest sessions
-    protocol.test.ts Online protocol over an in-memory mock transport
-    localSession.ts  Local intent/controller layer (bots + pass-and-play)
-    GameTable.tsx    Shared game table UI (hands, controls, log, summary)
-    LocalGame.tsx    Bots + pass-and-play UI over LocalSession
-    mqttTransport.ts MQTT-over-WSS relay transport (public brokers)
-    Online.tsx       Thin UI adapter over protocol.ts + mqttTransport.ts
-    game.css         Game table / cards / lobby styles
-  App.test.tsx       UI play tests (Testing Library + jsdom)
-tests/e2e/           Playwright e2e play tests
-docs/ci/             Proposed CI/deploy workflow files (.yml.txt)
-```
-
-The engine is pure and serializable: functions clone state, run a small
-"advance" loop (dealing, Flip Three draws, queued actions, turn order),
-and pause with an explicit `pending` decision whenever a player must pick
-a target. The same engine drives bots, pass-and-play, and the online
-host, and `GameTable` renders all three from the public state.
-
-Tracker data is stored only in the browser's `localStorage`; clearing
-site data deletes it. Playable games are not persisted.
-
-## Tech
-
-React 19, TypeScript, Vite, Vitest, MQTT.js.
+React 19, TypeScript, Vite, Vitest, Playwright, MQTT.js, oxlint.
+Runtime dependencies: `react`, `react-dom`, `mqtt` — that's the list.
