@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import Peer, { type DataConnection } from 'peerjs'
+import type Peer from 'peerjs'
+import type { DataConnection } from 'peerjs'
+import { createPeer } from './peer'
 import type { PublicGameState } from './engine'
 import {
   GuestSession,
@@ -94,7 +96,7 @@ export default function OnlineGame({
     setError(null)
     setStatus('Creating room…')
     const code = makeRoomCode()
-    const peer = new Peer(peerIdForCode(code))
+    const peer = createPeer(peerIdForCode(code))
     peerRef.current = peer
 
     peer.on('open', () => {
@@ -139,7 +141,7 @@ export default function OnlineGame({
     }
     setError(null)
     setStatus(`Joining room ${code}…`)
-    const peer = new Peer()
+    const peer = createPeer()
     peerRef.current = peer
     let welcomed = false
 

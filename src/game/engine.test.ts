@@ -50,6 +50,8 @@ describe('busting and Second Chance', () => {
     let state = game([n(5), n(9), n(5)])
     state = hit(state, 'p1')
     expect(byId(state, 'p1').status).toBe('busted')
+    expect(byId(state, 'p1').bustCard).toBe(5)
+    expect(byId(state, 'p2').bustCard).toBeNull()
     state = stay(state, 'p2')
     expect(state.phase).toBe('roundEnd')
     expect(state.lastRoundScores).toEqual({ p1: 0, p2: 9 })
@@ -65,6 +67,7 @@ describe('busting and Second Chance', () => {
     expect(p1.status).toBe('active')
     expect(p1.numbers).toEqual([5])
     expect(p1.secondChance).toBe(false)
+    expect(p1.bustCard).toBeNull()
   })
 
   it('passes a Second Chance when already holding one', () => {

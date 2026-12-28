@@ -75,6 +75,8 @@ describe('play vs bots (UI)', () => {
 
     expect(screen.getByText(/Round 1 · target 200/)).toBeTruthy()
     expect(screen.getAllByText('Ana').length).toBeGreaterThan(0)
+    // Exactly one YOU badge: the human, never the bots.
+    expect(screen.getAllByText('you')).toHaveLength(1)
     expect(screen.getByLabelText('Game log')).toBeTruthy()
 
     // Hit once if it's our turn, then stay through to the summary.
@@ -99,6 +101,8 @@ describe('local multiplayer (UI)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }))
 
     expect(screen.getByText(/Round 1 · target 200/)).toBeTruthy()
+    // Pass-and-play: nobody is "you" — the turn banner names the player.
+    expect(screen.queryAllByText('you')).toHaveLength(0)
     playUntilRoundSummary()
     expect(screen.getByText(/Round 1 scores/)).toBeTruthy()
   })
@@ -119,12 +123,12 @@ describe('game table target picker', () => {
       players: [
         {
           id: 'a', name: 'Ana', colorIndex: 0, isBot: false, connected: true,
-          status: 'active', numbers: [6], modifiers: [], secondChance: false,
+          status: 'active', numbers: [6], modifiers: [], secondChance: false, bustCard: null,
           total: 0, roundScore: null,
         },
         {
           id: 'b', name: 'Ben', colorIndex: 1, isBot: false, connected: true,
-          status: 'active', numbers: [9], modifiers: [], secondChance: false,
+          status: 'active', numbers: [9], modifiers: [], secondChance: false, bustCard: null,
           total: 0, roundScore: null,
         },
       ],
@@ -162,6 +166,8 @@ describe('game table target picker', () => {
       />,
     )
     expect(screen.getByText(/choose who to Freeze/)).toBeTruthy()
+    // Banked total vs current hand is explicit: Ana total 0, hand +6.
+    expect(screen.getByText(/\(\+6 hand = 6\)/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Ben' }))
     expect(onChooseTarget).toHaveBeenCalledWith('a', 'b')
   })
@@ -196,12 +202,12 @@ describe('game table target picker', () => {
           players: [
             {
               id: 'a', name: 'Ana', colorIndex: 0, isBot: false, connected: true,
-              status: 'stayed', numbers: [6], modifiers: [], secondChance: false,
+              status: 'stayed', numbers: [6], modifiers: [], secondChance: false, bustCard: null,
               total: 6, roundScore: 6,
             },
             {
               id: 'b', name: 'Ben', colorIndex: 1, isBot: false, connected: true,
-              status: 'busted', numbers: [9], modifiers: [], secondChance: false,
+              status: 'busted', numbers: [9], modifiers: [], secondChance: false, bustCard: 9,
               total: 0, roundScore: 0,
             },
           ],
@@ -215,6 +221,8 @@ describe('game table target picker', () => {
       />,
     )
     expect(screen.queryByRole('button', { name: 'Hit' })).toBeNull()
+    // The duplicate that busted Ben is shown in his hand, marked as bust.
+    expect(screen.getByLabelText('9, duplicate bust card')).toBeTruthy()
     expect(screen.getByText(/Round 1 scores/)).toBeTruthy()
     expect(screen.getByText(/Waiting for the host/)).toBeTruthy()
   })

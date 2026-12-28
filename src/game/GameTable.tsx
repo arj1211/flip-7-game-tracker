@@ -15,8 +15,8 @@ const NUMBER_COLORS = [
   '#ef476f', '#ff70a6', '#e4572e', '#f2b134', '#d62828', '#6a040f',
 ]
 
-function PlayingCard({ card }: { card: Card }) {
-  let className = 'playing-card'
+function PlayingCard({ card, bust = false }: { card: Card; bust?: boolean }) {
+  let className = bust ? 'playing-card bust-card' : 'playing-card'
   let style: React.CSSProperties | undefined
   if (card.kind === 'number') {
     style = { background: NUMBER_COLORS[card.value], color: card.value === 10 ? '#1c2430' : '#fff' }
@@ -30,7 +30,12 @@ function PlayingCard({ card }: { card: Card }) {
     className += ' second-chance'
   }
   return (
-    <span className={className} style={style} title={cardLabel(card)}>
+    <span
+      className={className}
+      style={style}
+      title={bust ? `${cardLabel(card)} (duplicate — bust)` : cardLabel(card)}
+      aria-label={bust ? `${cardLabel(card)}, duplicate bust card` : undefined}
+    >
       {card.kind === 'secondChance' ? '2nd Chance' : cardLabel(card)}
     </span>
   )
@@ -216,6 +221,8 @@ export default function GameTable({
                 )}{' '}
                 <span className="muted">
                   Hand worth {handScore(turnPlayer)} · total {turnPlayer.total}
+                  {handScore(turnPlayer) > 0 &&
+                    ` → ${turnPlayer.total + handScore(turnPlayer)} with hand`}
                 </span>
               </p>
               {actorIsLocal && (
@@ -248,7 +255,7 @@ export default function GameTable({
                 />
                 <strong>{player.name}</strong>
                 {player.isBot && <span className="badge">bot</span>}
-                {localPlayerIds.has(player.id) && state.players.length > 1 && (
+                {!passAndPlay && localPlayerIds.has(player.id) && state.players.length > 1 && (
                   <span className="badge you">you</span>
                 )}
                 {!player.connected && <span className="badge disconnected">disconnected</span>}
@@ -264,24 +271,43 @@ export default function GameTable({
                   <PlayingCard key={`m${i}`} card={card} />
                 ))}
                 {player.secondChance && <PlayingCard card={{ kind: 'secondChance' }} />}
+                {player.bustCard !== null && (
+                  <PlayingCard card={{ kind: 'number', value: player.bustCard }} bust />
+                )}
                 {player.numbers.length === 0 &&
                   player.modifiers.length === 0 &&
-                  !player.secondChance && <span className="muted small-text">No cards yet</span>}
+                  !player.secondChance &&
+                  player.bustCard === null && (
+                    <span className="muted small-text">No cards yet</span>
+                  )}
               </div>
               <footer>
-                <span>
-                  Round:{' '}
-                  <strong>
-                    {player.status === 'busted'
+                {(() => {
+                  const roundPoints =
+                    player.status === 'busted'
                       ? 0
                       : player.status === 'active'
                         ? handScore(player)
-                        : (player.roundScore ?? handScore(player))}
-                  </strong>
-                </span>
-                <span>
-                  Total: <strong>{player.total}</strong>
-                </span>
+                        : (player.roundScore ?? handScore(player))
+                  const roundInProgress =
+                    state.phase === 'playing' || state.phase === 'dealing'
+                  return (
+                    <>
+                      <span>
+                        Round: <strong>{roundPoints}</strong>
+                      </span>
+                      <span>
+                        Total: <strong>{player.total}</strong>
+                        {roundInProgress && roundPoints > 0 && (
+                          <span className="muted">
+                            {' '}
+                            (+{roundPoints} hand = {player.total + roundPoints})
+                          </span>
+                        )}
+                      </span>
+                    </>
+                  )
+                })()}
                 {player.numbers.length > 0 && (
                   <span className="muted">{player.numbers.length}/7 numbers</span>
                 )}
