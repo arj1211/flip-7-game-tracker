@@ -18,33 +18,42 @@ First to the target score (200 by default) at the end of a round wins.
 
 ## How online rooms work
 
-There is no backend — the app deploys as a static site (GitHub Pages).
-Online play uses [PeerJS](https://peerjs.com/) WebRTC connections via the
-public PeerJS broker:
+There is no backend of our own — the app deploys as a static site
+(GitHub Pages). Online play relays messages through **public MQTT
+brokers** over secure WebSockets (`src/game/mqttTransport.ts`):
 
 - The **host is authoritative**: the game engine, including deck order,
-  lives only in the host's browser tab. The host's peer id is derived from
-  the room code; if the code is taken, a new one is generated.
-- Guests send intents (hit / stay / choose target). The host validates
-  that it is really that player's turn or decision, applies the engine,
-  and broadcasts the public state. Broadcasts never include deck order —
-  only the card count. (Hands are public information in Flip 7.)
-- **The host must keep their tab open.** If the host closes it, the room
-  ends and guests see a "host left" message. A guest who disconnects
-  mid-game auto-stays for the round and is marked disconnected; they
-  cannot rejoin a game in progress.
-- Lobby: the host sets the target score and starts the game once at least
-  2 players (max 12) have joined. Joining after the game starts is not
-  allowed.
-- NAT traversal uses Google STUN plus the public
-  [OpenRelay](https://www.metered.ca/tools/openrelay/) TURN relay as a
-  fallback (`src/game/peer.ts`), because STUN alone cannot traverse
-  symmetric NATs and guests would time out joining. When a direct
-  peer-to-peer path is impossible, game data (small JSON state updates)
-  relays through that public TURN server. The relay uses OpenRelay's
-  well-known public credentials; if they are ever revoked or
-  rate-limited, online play may fail on restrictive networks until the
-  credentials in `peer.ts` are replaced.
+  lives only in the host's browser tab. Guests send intents
+  (hit / stay / choose target); the host validates that it is really
+  that player's turn or decision, applies the engine, and broadcasts
+  the public state. Broadcasts never include deck order — only the
+  card count. (Hands are public information in Flip 7.)
+- Each browser only makes an **outbound** WSS connection to a broker
+  (EMQX's public broker first, HiveMQ's as fallback), so players in
+  different households connect reliably — no NAT traversal, port
+  forwarding, or same-network requirement. This replaced an earlier
+  PeerJS/WebRTC transport, which timed out across households because
+  free TURN relays are unreliable.
+- Rooms live on topics namespaced by the 5-character room code
+  (`flip7/v1/<CODE>/…`). The host claims the code by publishing a
+  retained presence message (retrying with a new code on collision);
+  guests cycle the broker list until the host welcomes them, so host
+  and guests always meet on the same broker. Disconnects are detected
+  via MQTT last-will presence messages.
+- **The host must keep their tab open.** If the host closes it, the
+  room ends and guests see a "host left" message. A guest who
+  disconnects mid-game auto-stays for the round and is marked
+  disconnected; they cannot rejoin a game in progress.
+- Lobby: the host sets the target score and starts the game once at
+  least 2 players (max 12) have joined. Joining after the game starts
+  is not allowed.
+- **Privacy, honestly:** public brokers are shared, anonymous test
+  services with no uptime guarantee. Game messages (names, hands,
+  scores — small JSON) are visible to the broker operator and to
+  anyone who knows or guesses the room code; the code is the only
+  secret. Fine for casual play with friends; don't put anything
+  sensitive in your player name. `scripts/mqtt-smoke.mjs` checks
+  broker reachability with a two-client round-trip.
 
 ## Rules implemented
 
@@ -95,11 +104,17 @@ Testing is layered; everything except e2e runs in `npm test` (~6s):
   intent layer the UI uses.
 - **Online protocol** (`src/game/protocol.test.ts`) — host/guest logic
   (`HostSession`/`GuestSession` in `src/game/protocol.ts`) over an
-  in-memory mock transport, no WebRTC: join/lobby sync, host start,
-  out-of-turn intent rejection, identical public state for all guests,
-  deck order never on the wire, guest disconnect auto-stay, host-left
-  notification, full-room and late-join rejection. `Online.tsx` is a
-  thin PeerJS adapter over this tested logic.
+  in-memory mock transport: join/lobby sync, host start, out-of-turn
+  intent rejection, identical public state for all guests, deck order
+  never on the wire, guest disconnect auto-stay, host-left
+  notification, full-room and late-join rejection.
+- **MQTT transport** (`src/game/mqttTransport.test.ts`) — the real
+  MQTT adapter over an in-memory fake broker (topic routing, retained
+  presence, last-will): host + 2 guests through a full game, guest
+  drop via LWT, clean leave, host drop/close host-left, room-code
+  collision, broker fallback and guest broker-cycling, and
+  room-not-found vs broker-unreachable errors. `Online.tsx` is a thin
+  UI adapter over this tested logic.
 - **UI play tests** (`src/App.test.tsx`, Testing Library + jsdom) —
   render the app, navigate mode select, set up vs-bots and local games,
   click Hit/Stay, resolve a target picker, reach the round summary and
@@ -148,7 +163,8 @@ src/
     localSession.ts  Local intent/controller layer (bots + pass-and-play)
     GameTable.tsx    Shared game table UI (hands, controls, log, summary)
     LocalGame.tsx    Bots + pass-and-play UI over LocalSession
-    Online.tsx       Thin PeerJS adapter over protocol.ts
+    mqttTransport.ts MQTT-over-WSS relay transport (public brokers)
+    Online.tsx       Thin UI adapter over protocol.ts + mqttTransport.ts
     game.css         Game table / cards / lobby styles
   App.test.tsx       UI play tests (Testing Library + jsdom)
 tests/e2e/           Playwright e2e play tests
@@ -166,4 +182,4 @@ site data deletes it. Playable games are not persisted.
 
 ## Tech
 
-React 19, TypeScript, Vite, Vitest, PeerJS.
+React 19, TypeScript, Vite, Vitest, MQTT.js.

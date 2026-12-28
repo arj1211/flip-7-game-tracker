@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import type Peer from 'peerjs'
-import type { DataConnection } from 'peerjs'
-import { createPeer } from './peer'
 import type { PublicGameState } from './engine'
 import {
-  GuestSession,
-  HostSession,
-  isMessage,
-  type LobbyPlayer,
-  type Message,
-  type TransportConnection,
-} from './protocol'
+  BrokerUnreachableError,
+  RoomNotFoundError,
+  RoomTakenError,
+  createGuestTransport,
+  createHostTransport,
+  type MqttGuestTransport,
+  type MqttHostTransport,
+} from './mqttTransport'
+import { GuestSession, HostSession, type LobbyPlayer } from './protocol'
 import GameTable from './GameTable'
 
 /**
- * Online multiplayer UI: a thin PeerJS (WebRTC) adapter over the
- * transport-agnostic host/guest protocol in protocol.ts. No backend —
- * the public PeerJS broker only introduces peers; the host's tab runs
- * the authoritative engine and must stay open for the whole game.
+ * Online multiplayer UI: a thin MQTT adapter over the transport-agnostic
+ * host/guest protocol in protocol.ts. No backend of our own — messages
+ * relay through public MQTT brokers over secure WebSockets (see
+ * mqttTransport.ts), so players in different households can join with
+ * just a room code. The host's tab runs the authoritative engine and
+ * must stay open for the whole game.
  */
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
@@ -29,27 +30,6 @@ function makeRoomCode(): string {
     code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]
   }
   return code
-}
-
-const peerIdForCode = (code: string) => `flip7-room-${code.toLowerCase()}`
-
-/** Adapt a PeerJS data connection to the protocol transport interface. */
-function adaptConnection(conn: DataConnection): TransportConnection {
-  return {
-    send: (message: Message) => {
-      if (conn.open) conn.send(message)
-    },
-    onMessage: (handler) => {
-      conn.on('data', (raw) => {
-        if (isMessage(raw)) handler(raw)
-      })
-    },
-    onClose: (handler) => {
-      conn.on('close', handler)
-      conn.on('error', handler)
-    },
-    close: () => conn.close(),
-  }
 }
 
 export default function OnlineGame({
@@ -72,17 +52,19 @@ export default function OnlineGame({
   const [hostLeft, setHostLeft] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const peerRef = useRef<Peer | null>(null)
+  const transportRef = useRef<MqttHostTransport | MqttGuestTransport | null>(null)
   const hostRef = useRef<HostSession | null>(null)
   const guestRef = useRef<GuestSession | null>(null)
+  const attemptRef = useRef(0)
 
   const cleanup = () => {
+    attemptRef.current++
     hostRef.current?.dispose()
     guestRef.current?.leave()
     hostRef.current = null
     guestRef.current = null
-    peerRef.current?.destroy()
-    peerRef.current = null
+    transportRef.current?.close()
+    transportRef.current = null
   }
 
   useEffect(() => cleanup, [])
@@ -92,45 +74,53 @@ export default function OnlineGame({
     onExit()
   }
 
-  const createRoom = (attempt = 0) => {
+  const createRoom = async () => {
+    const attempt = ++attemptRef.current
     setError(null)
     setStatus('Creating room…')
-    const code = makeRoomCode()
-    const peer = createPeer(peerIdForCode(code))
-    peerRef.current = peer
-
-    peer.on('open', () => {
-      const host = new HostSession({
-        roomCode: code,
-        hostName: name.trim() || 'Host',
-        targetScore,
-        onLobby: (players, target) => {
-          setLobby(players)
-          setTargetScore(target)
-        },
-        onState: setGameState,
-      })
-      hostRef.current = host
-      setRole('host')
-      setRoomCode(code)
-      setMyPlayerId('p1')
-      setLobby(host.players)
-      setStatus(null)
-    })
-
-    peer.on('error', (err) => {
-      if (err.type === 'unavailable-id' && attempt < 8) {
-        peer.destroy()
-        createRoom(attempt + 1) // code collision: try another code
+    for (let tries = 0; tries < 8; tries++) {
+      const code = makeRoomCode()
+      try {
+        const transport = await createHostTransport(code)
+        if (attempt !== attemptRef.current) {
+          transport.close()
+          return
+        }
+        transportRef.current = transport
+        const host = new HostSession({
+          roomCode: code,
+          hostName: name.trim() || 'Host',
+          targetScore,
+          onLobby: (players, target) => {
+            setLobby(players)
+            setTargetScore(target)
+          },
+          onState: setGameState,
+        })
+        hostRef.current = host
+        transport.onGuestConnection((connection) => host.attach(connection))
+        setRole('host')
+        setRoomCode(code)
+        setMyPlayerId('p1')
+        setLobby(host.players)
+        setStatus(null)
+        return
+      } catch (err) {
+        if (err instanceof RoomTakenError) continue // code collision: new code
+        if (attempt !== attemptRef.current) return
+        setStatus(null)
+        setError(
+          err instanceof BrokerUnreachableError
+            ? 'Could not reach the relay service. Check your connection and try again.'
+            : 'Could not create a room. Check your connection and try again.',
+        )
         return
       }
+    }
+    if (attempt === attemptRef.current) {
       setStatus(null)
-      setError('Could not create a room. Check your connection and try again.')
-    })
-
-    peer.on('connection', (conn) => {
-      conn.on('open', () => hostRef.current?.attach(adaptConnection(conn)))
-    })
+      setError('Could not create a room. Please try again.')
+    }
   }
 
   const joinRoom = () => {
@@ -139,68 +129,40 @@ export default function OnlineGame({
       setError('Enter the room code from your host.')
       return
     }
+    const attempt = ++attemptRef.current
     setError(null)
     setStatus(`Joining room ${code}…`)
-    const peer = createPeer()
-    peerRef.current = peer
-    let welcomed = false
-
-    const timeout = window.setTimeout(() => {
-      if (!welcomed) {
+    const transport = createGuestTransport(code)
+    transportRef.current = transport
+    const guest = new GuestSession(transport.connection, {
+      name: name.trim() || 'Player',
+      onWelcome: (playerId, room) => {
+        if (attempt !== attemptRef.current) return
+        setRole('guest')
+        setRoomCode(room)
+        setMyPlayerId(playerId)
         setStatus(null)
-        setError(`Could not find room ${code}. Check the code and that the host is still there.`)
-        cleanup()
-      }
-    }, 12000)
-
-    peer.on('open', () => {
-      const conn = peer.connect(peerIdForCode(code), { reliable: true })
-      conn.on('open', () => {
-        const guest = new GuestSession(adaptConnection(conn), {
-          name: name.trim() || 'Player',
-          onWelcome: (playerId, room) => {
-            welcomed = true
-            window.clearTimeout(timeout)
-            setRole('guest')
-            setRoomCode(room)
-            setMyPlayerId(playerId)
-            setStatus(null)
-          },
-          onLobby: (players, target) => {
-            setLobby(players)
-            setTargetScore(target)
-          },
-          onState: setGameState,
-          onReject: (reason) => {
-            window.clearTimeout(timeout)
-            setStatus(null)
-            setError(reason)
-            cleanup()
-          },
-          onHostLeft: () => setHostLeft(true),
-        })
-        guestRef.current = guest
-        guest.join()
-      })
-      conn.on('error', () => {
-        if (!welcomed) {
-          window.clearTimeout(timeout)
-          setStatus(null)
-          setError(`Could not join room ${code}.`)
-        }
-      })
+      },
+      onLobby: (players, target) => {
+        setLobby(players)
+        setTargetScore(target)
+      },
+      onState: setGameState,
+      onHostLeft: () => setHostLeft(true),
     })
-
-    peer.on('error', (err) => {
-      if (!welcomed) {
-        window.clearTimeout(timeout)
-        setStatus(null)
-        setError(
-          err.type === 'peer-unavailable'
-            ? `Room ${code} not found — the host may have left.`
-            : 'Connection failed. Check your internet and try again.',
-        )
-      }
+    guestRef.current = guest
+    guest.join()
+    transport.joined.catch((err: Error) => {
+      if (attempt !== attemptRef.current) return
+      setStatus(null)
+      setError(
+        err instanceof BrokerUnreachableError
+          ? 'Could not reach the relay service. Check your connection and try again.'
+          : err instanceof RoomNotFoundError
+            ? err.message
+            : `Could not join room ${code}.`,
+      )
+      cleanup()
     })
   }
 
