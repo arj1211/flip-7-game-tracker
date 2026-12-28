@@ -86,7 +86,7 @@ export default function App() {
         <header className="app-header">
           <div>
             <h1>Flip 7</h1>
-            <p>Track a real game, or play right here — vs bots, pass-and-play, or online.</p>
+            <p>Track a real game, or play right here: vs bots, pass-and-play, or online.</p>
           </div>
           {screen !== 'home' && (
             <button type="button" className="ghost" onClick={() => setScreen('home')}>
@@ -177,7 +177,7 @@ export default function App() {
       {screen === 'local-setup' && (
         <section className="card" aria-label="Local multiplayer setup">
           <h2>Local multiplayer</h2>
-          <p className="muted">Everyone plays on this device — pass it to whoever's turn it is.</p>
+          <p className="muted">Everyone plays on this device. Pass it to whoever's turn it is.</p>
           <div className="setup-names">
             {localNames.map((name, index) => (
               <div className="setup-row" key={index}>

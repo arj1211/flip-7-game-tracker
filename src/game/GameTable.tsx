@@ -33,7 +33,7 @@ function PlayingCard({ card, bust = false }: { card: Card; bust?: boolean }) {
     <span
       className={className}
       style={style}
-      title={bust ? `${cardLabel(card)} (duplicate — bust)` : cardLabel(card)}
+      title={bust ? `${cardLabel(card)} (duplicate, bust)` : cardLabel(card)}
       aria-label={bust ? `${cardLabel(card)}, duplicate bust card` : undefined}
     >
       {card.kind === 'secondChance' ? '2nd Chance' : cardLabel(card)}
@@ -145,7 +145,7 @@ export default function GameTable({
           <h2>
             Round {state.round} scores
             {state.flip7PlayerId &&
-              ` — ${state.players.find((p) => p.id === state.flip7PlayerId)?.name} hit Flip 7 (+15)!`}
+              `. ${state.players.find((p) => p.id === state.flip7PlayerId)?.name} hit Flip 7 (+15)!`}
           </h2>
           <ol className="leaderboard">
             {standings.map((player, index) => (
@@ -184,7 +184,7 @@ export default function GameTable({
           {pending ? (
             <>
               <p>
-                <strong>{actor.name}</strong> — {decisionText}:
+                <strong>{actor.name}</strong>: {decisionText}:
               </p>
               {actorIsLocal ? (
                 <div className="actions">
@@ -211,7 +211,7 @@ export default function GameTable({
               <p>
                 {passAndPlay && actorIsLocal ? (
                   <>
-                    Pass the device to <strong>{turnPlayer.name}</strong> — your turn.
+                    Pass the device to <strong>{turnPlayer.name}</strong>: your turn.
                   </>
                 ) : (
                   <>

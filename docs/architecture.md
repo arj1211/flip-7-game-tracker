@@ -1,17 +1,17 @@
 # Architecture
 
-I built Flip 7 in four phases — a score tracker, a playable game, an online
+I built Flip 7 in four phases, a score tracker, a playable game, an online
 mode that failed across households, and a relay transport that fixed it. This
 document describes the system as it stands at v2.1.1. The phase documents
 explain how it got here and what each step taught me:
 
-1. [Phase 1 — The tracker](phases/01-tracker.md)
-2. [Phase 2 — The engine](phases/02-engine.md)
-3. [Phase 3 — WebRTC and the NAT wall](phases/03-webrtc-failure.md)
-4. [Phase 4 — The MQTT relay](phases/04-mqtt-relay.md)
+1. [Phase 1: The tracker](phases/01-tracker.md)
+2. [Phase 2: The engine](phases/02-engine.md)
+3. [Phase 3: WebRTC and the NAT wall](phases/03-webrtc-failure.md)
+4. [Phase 4: The MQTT relay](phases/04-mqtt-relay.md)
 
 The one-sentence version: **the game rules live in one pure, framework-free
-engine, and every mode — bots, pass-and-play, online — is just a different way
+engine, and every mode, bots, pass-and-play, online, is just a different way
 of feeding intents into it.** There is no backend I operate. The app is a
 static site on GitHub Pages; online play relays small JSON messages through
 public MQTT brokers, with the host's browser tab as the authority.
@@ -20,16 +20,16 @@ public MQTT brokers, with the host's browser tab as the authority.
 
 Dependencies point down only. The engine knows nothing about React, MQTT, or
 bots. The transport knows nothing about Flip 7. That separation is not
-aesthetic — it is the reason I could delete the entire WebRTC transport and
+aesthetic, it is the reason I could delete the entire WebRTC transport and
 replace it with MQTT without touching game logic, protocol logic, or the UI.
 
 ```mermaid
 flowchart TD
     UI["UI (React)<br/>App · Tracker · GameTable · Online · LocalGame · Celebration"]
-    SESS["Sessions — intent validation + state ownership<br/>LocalSession · HostSession · GuestSession"]
+    SESS["Sessions, intent validation + state ownership<br/>LocalSession · HostSession · GuestSession"]
     TRANS["Transport (online only)<br/>mqttTransport.ts → public MQTT brokers over WSS"]
-    ENG["Engine — pure rules, no I/O<br/>engine.ts"]
-    BOTS["Bots — policy over engine state<br/>bots.ts"]
+    ENG["Engine, pure rules, no I/O<br/>engine.ts"]
+    BOTS["Bots, policy over engine state<br/>bots.ts"]
     TRACK["Tracker domain + persistence<br/>domain.ts · storage.ts (localStorage)"]
 
     UI --> SESS
@@ -53,8 +53,8 @@ ASCII fallback:
 │ Transport    mqttTransport.ts (online only)                  │
 │              public MQTT brokers over secure WebSockets      │
 ├──────────────────────────────────────────────────────────────┤
-│ Engine       engine.ts — pure rules, no I/O, no React        │
-│ Bots         bots.ts — policy over engine state              │
+│ Engine       engine.ts, pure rules, no I/O, no React        │
+│ Bots         bots.ts, policy over engine state              │
 │ Tracker      domain.ts + storage.ts (localStorage)           │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -77,7 +77,7 @@ ASCII fallback:
 | `src/storage.ts` | 53 | Shape-guarded `localStorage` persistence |
 
 Runtime dependencies are exactly three: `react`, `react-dom`, `mqtt`. The
-production bundle is ~608 kB of JavaScript, most of it MQTT.js — the one
+production bundle is ~608 kB of JavaScript, most of it MQTT.js, the one
 wart I would fix next (see [Interview Q&A](interview-qa.md#why-is-the-bundle-608-kb)).
 
 ## The engine
@@ -104,7 +104,7 @@ invoke a callback. It sets `state.pending = { type, chooserId, validTargetIds }`
 and returns. The game is paused in that state until `chooseTarget` resolves
 it. The advance loop then resumes whatever was interrupted: dealing, a Flip
 Three mid-draw, queued actions drawn inside a Flip Three, turn advancement.
-One mechanism handles every interruption, including nesting — a Flip Three
+One mechanism handles every interruption, including nesting, a Flip Three
 that draws another Flip Three queues it, and the queued action resolves after,
 only if the target has not busted. The UI renders "who must choose what"
 directly from state. There are no special cases in the UI because the engine
@@ -113,8 +113,8 @@ already enumerated the legal targets.
 **Randomness is injected.** Every function that shuffles or draws takes an
 `rng` parameter (default `Math.random`). Tests pass `seededRng(seed)`
 (mulberry32) or an exact `deckOverride`. That is what makes 200 simulated
-full games and precise rule tests — "Flip Three drawing a Freeze queues it
-and it resolves only if the target survives" — deterministic.
+full games and precise rule tests, "Flip Three drawing a Freeze queues it
+and it resolves only if the target survives", deterministic.
 
 **Public state is a projection, not a filter at send time.**
 `toPublicState` returns `Omit<GameState, 'deck'> & { deckCount: number }`.
@@ -143,7 +143,7 @@ interface GameState {
   lastRoundScores: Record<string, number> | null
   flip7PlayerId: string | null
   winnerId: string | null
-  // internal flow bookkeeping — serializable, safe to broadcast
+  // internal flow bookkeeping, serializable, safe to broadcast
   startIndex: number
   dealOrder: number[]
   dealIndex: number | null
@@ -166,13 +166,13 @@ A session owns state, accepts **intents** ("player X wants to hit"), validates
 them (is it X's turn? is a pending decision waiting on someone else?), applies
 the engine, and emits new public state to subscribers.
 
-- **`LocalSession`** — bots and pass-and-play. Intents come from clicks and a
+- **`LocalSession`**, bots and pass-and-play. Intents come from clicks and a
   ~700 ms bot timer. Validation still runs, so a UI bug cannot corrupt state.
-- **`HostSession`** — online host. Intents arrive from guests over the
+- **`HostSession`**, online host. Intents arrive from guests over the
   transport; each is validated against authoritative state before applying.
   Out-of-turn or illegal intents are dropped. After every change, the full
   public state is broadcast.
-- **`GuestSession`** — online guest. Holds no engine. Sends intents up,
+- **`GuestSession`**, online guest. Holds no engine. Sends intents up,
   renders whatever public state the host broadcasts. Controls exist in the
   DOM only when the host says it is your turn or your decision.
 
@@ -196,7 +196,7 @@ Tracker.tsx ──► domain.ts pure functions ──► new Game ──► stor
 The stored document is players + rounds + per-round points. Totals, rankings,
 points-to-win, best round, bust counts, averages, winner, and all-time wins
 are all derived. Editing or deleting a past round therefore cannot leave a
-cached total stale — there is no cached total. See
+cached total stale, there is no cached total. See
 [ADR 0001](adr/0001-derived-state.md).
 
 ### Vs bots / pass-and-play
@@ -244,7 +244,7 @@ metadata never pollutes protocol messages. Game messages use QoS 1
 current state, so a redelivered "hit" from last turn is out-of-turn by the
 time it arrives.
 
-**Broker selection.** Brokers are tried in order — Coreflux (WSS 443),
+**Broker selection.** Brokers are tried in order, Coreflux (WSS 443),
 Shiftr (WSS 443), EMQX (8084), HiveMQ (8884). The host claims its room on
 the first broker it can reach where the code is free. A guest cycles the
 list, sending its join on each broker and waiting for a welcome, until one
@@ -281,7 +281,7 @@ Honest version, because the limits are real:
 - **The host can cheat.** The host runs the engine and could modify their
   client to stack the deck. This is a trust-your-friends model, same as
   dealing physical cards. Fixing it requires a server authority or
-  commit-reveal shuffling — both out of scope for casual play, both discussed
+  commit-reveal shuffling, both out of scope for casual play, both discussed
   in the [Q&A](interview-qa.md#how-do-you-prevent-cheating).
 - **The room code is the only secret.** 5 characters from an unambiguous
   alphabet. Anyone who knows or guesses it can subscribe to the room topics
@@ -294,7 +294,7 @@ Honest version, because the limits are real:
 
 ## Performance notes
 
-- Engine transitions clone state (structured clone of a few KB) — trivially
+- Engine transitions clone state (structured clone of a few KB), trivially
   cheap at human turn rates; 200 simulated full games run inside a ~6 s test
   suite.
 - A state broadcast is a few KB of JSON per action, fanned out to at most 11
@@ -311,26 +311,26 @@ Honest version, because the limits are real:
 
 Layered, each layer testing the real code of the layer below it:
 
-- **Unit** (`engine.test.ts`, `domain.test.ts`) — forced decks for exact
+- **Unit** (`engine.test.ts`, `domain.test.ts`), forced decks for exact
   rule scenarios; bot thresholds and targeting.
-- **Simulation** (`simulation.test.ts`) — 200 seeded bot-vs-bot full games
+- **Simulation** (`simulation.test.ts`), 200 seeded bot-vs-bot full games
   (2/4/8/12 players) asserting termination, winner ≥ target, totals equal
   independently recomputed round scores, and invariants at every step: no
   duplicate numbers in live hands, card counts never exceed deck composition,
   no negative scores.
-- **Protocol** (`protocol.test.ts`) — host/guest over an in-memory mock
+- **Protocol** (`protocol.test.ts`), host/guest over an in-memory mock
   transport: lobby sync, out-of-turn rejection, identical guest state, deck
   order absent from wire messages, disconnect auto-stay, host-left, late-join
   and full-room rejection.
-- **Transport** (`mqttTransport.test.ts`) — the real MQTT adapter over an
+- **Transport** (`mqttTransport.test.ts`), the real MQTT adapter over an
   in-memory fake broker implementing topic routing with `+` wildcards,
   retained messages, and last wills: full online game, LWT disconnect paths,
   collision, broker fallback and guest cycling, error taxonomy.
-- **UI** (`App.test.tsx`) — Testing Library play tests: mode navigation,
+- **UI** (`App.test.tsx`), Testing Library play tests: mode navigation,
   vs-bots and local games clicked through to round summary, target picker.
-- **E2E** (`tests/e2e/play.spec.ts`) — Playwright against the production
+- **E2E** (`tests/e2e/play.spec.ts`), Playwright against the production
   build, including the `?room=` deep link.
-- **Live verification** — the layer that caught what tests could not:
+- **Live verification**, the layer that caught what tests could not:
   cross-network host/guest play tests against the deployed site. Both online
   failures (WebRTC NAT, blocked ports) were invisible to every automated
   test and obvious within a minute of real cross-household play. That gap is
@@ -357,13 +357,13 @@ What breaks first, and what I would do about it, in order:
 3. **Reconnection and persistence.** Server-held state + player identity
    (even anonymous tokens) allows rejoin, late join as spectator, and game
    history. Client-side, the full-state broadcast already makes resync
-   trivial — a reconnecting guest needs one snapshot.
+   trivial, a reconnecting guest needs one snapshot.
 4. **Abuse surface.** Room-code guessing, topic spam, broker flooding.
    Server-side: authenticated connections, per-room authorization, rate
    limits, longer codes or signed join tokens.
 5. **Scale proper.** At 10k concurrent rooms the game logic is still
    trivial (turn-based, KBs per action); the hard parts are connection
-   fan-in, presence churn, and room lifecycle — all standard WebSocket
+   fan-in, presence churn, and room lifecycle, all standard WebSocket
    fleet problems, sharded by room id. Nothing in the engine changes.
 
 The architecture was chosen so each of these is an incremental step, not a

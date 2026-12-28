@@ -1,8 +1,8 @@
-# ADR 0004 — MQTT relay transport over WebRTC peer-to-peer
+# ADR 0004: MQTT relay transport over WebRTC peer-to-peer
 
 **Status:** Accepted (Phase 4, replaces the Phase 3 transport)
-**Context:** [Phase 3 — WebRTC and the NAT wall](../phases/03-webrtc-failure.md),
-[Phase 4 — The MQTT relay](../phases/04-mqtt-relay.md)
+**Context:** [Phase 3: WebRTC and the NAT wall](../phases/03-webrtc-failure.md),
+[Phase 4: The MQTT relay](../phases/04-mqtt-relay.md)
 
 ## Context
 
@@ -11,9 +11,9 @@ testing failed in both directions: host lobby healthy, guest join timing out
 with "could not find room." Root causes, in sequence: PeerJS defaults are
 STUN-only, which cannot traverse symmetric NATs without a TURN relay; adding
 public OpenRelay TURN endpoints still failed because the widely documented
-static credentials are stale — Metered now requires signup and an API key.
+static credentials are stale, Metered now requires signup and an API key.
 
-The acceptance criterion — two households on different networks can play —
+The acceptance criterion, two households on different networks can play,
 was not met. Traffic is turn-based JSON, a few KB per action. The protocol
 layer already depended only on a `TransportConnection` interface.
 
@@ -52,7 +52,7 @@ broker. Errors are typed: broker-unreachable vs room-not-found vs room-taken.
   secret. Documented in README; acceptable for casual play only.
 - Bundle grows to ~608 kB, mostly MQTT.js. Code-splitting online mode is
   known, documented debt.
-- Failure modes became typed and diagnosable from UI text — which is how the
+- Failure modes became typed and diagnosable from UI text, which is how the
   subsequent port-blocking issue was identified immediately (ADR 0005).
 - Engine, protocol, UI, and their tests unchanged. The transport seam from
   ADR 0003 contained the blast radius to one adapter and one dependency.

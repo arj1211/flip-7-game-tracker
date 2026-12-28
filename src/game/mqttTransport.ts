@@ -2,13 +2,13 @@
  * Online multiplayer transport: relayed MQTT over secure WebSockets.
  *
  * Why not WebRTC: peer-to-peer data channels need NAT traversal, and
- * free TURN relays proved unreliable — guests in other households timed
+ * free TURN relays proved unreliable: guests in other households timed
  * out joining. MQTT pub/sub through a public broker needs only an
  * outbound WSS connection from each browser, which works across
  * households/NATs with no traversal. The host stays authoritative
  * (protocol.ts); the broker only relays small JSON envelopes.
  *
- * Topics (room code is the only secret — casual play):
+ * Topics (room code is the only secret, casual play):
  *   flip7/v1/<CODE>/to-host                 guests -> host (envelope.from = guest id)
  *   flip7/v1/<CODE>/to-guest/<guestId>      host -> one guest
  *   flip7/v1/<CODE>/host-presence           retained online/offline (+ host LWT)
@@ -357,7 +357,7 @@ export async function createHostTransport(
         closed = true
         // Explicit offline presence (retained) so guests see host-left
         // immediately and the code frees up; then disconnect cleanly
-        // (which also suppresses the LWT — same payload anyway).
+        // (which also suppresses the LWT, same payload anyway).
         void publishAsync(
           client,
           topics.hostPresence,
@@ -472,7 +472,7 @@ export function createGuestTransport(
     if (index >= brokers.length) {
       rejectJoined(
         reachedAnyBroker
-          ? new RoomNotFoundError(`Room ${code.toUpperCase()} not found — the host may have left.`)
+          ? new RoomNotFoundError(`Room ${code.toUpperCase()} not found. The host may have left.`)
           : new BrokerUnreachableError('Could not reach any relay broker.'),
       )
       return

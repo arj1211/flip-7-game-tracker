@@ -101,7 +101,7 @@ describe('local multiplayer (UI)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start game' }))
 
     expect(screen.getByText(/Round 1 · target 200/)).toBeTruthy()
-    // Pass-and-play: nobody is "you" — the turn banner names the player.
+    // Pass-and-play: nobody is "you"; the turn banner names the player.
     expect(screen.queryAllByText('you')).toHaveLength(0)
     playUntilRoundSummary()
     expect(screen.getByText(/Round 1 scores/)).toBeTruthy()
