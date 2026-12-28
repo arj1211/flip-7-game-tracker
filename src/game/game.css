@@ -1,0 +1,221 @@
+/* Playable game UI: mode select, game table, cards, online lobby. */
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.8rem;
+}
+
+.mode-card {
+  text-align: left;
+  background: #fffdf8;
+  border: 1px solid #e3dccb;
+  border-radius: 1rem;
+  padding: 1rem;
+  box-shadow: 0 1px 3px rgb(28 36 48 / 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mode-card:hover {
+  border-color: #e4572e;
+  background: #fff8ee;
+}
+
+.mode-card strong {
+  font-size: 1.1rem;
+}
+
+.mode-card span {
+  color: #5b6472;
+  font-weight: 400;
+  font-size: 0.92rem;
+}
+
+.turn-banner p {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+button.big-action {
+  padding: 0.85rem 2.2rem;
+  font-size: 1.15rem;
+}
+
+.players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.8rem;
+}
+
+.player-panel {
+  background: #fffdf8;
+  border: 1px solid #e3dccb;
+  border-radius: 1rem;
+  padding: 0.8rem;
+  box-shadow: 0 1px 3px rgb(28 36 48 / 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.player-panel.is-actor {
+  border-color: #e4572e;
+  box-shadow:
+    0 0 0 2px #e4572e,
+    0 4px 14px rgb(228 87 46 / 0.25);
+}
+
+.player-panel.status-busted {
+  opacity: 0.62;
+}
+
+.player-panel header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.player-panel footer {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+}
+
+.badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #f0ebdd;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+  color: #5b6472;
+}
+
+.badge.you {
+  background: #e4572e;
+  color: #fff;
+}
+
+.badge.disconnected {
+  background: #fdecea;
+  color: #8c1d18;
+}
+
+.status-pill {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  background: #e8f5e9;
+  color: #2e6b34;
+}
+
+.status-pill.status-stayed {
+  background: #e3f0f7;
+  color: #1d5a7a;
+}
+
+.status-pill.status-frozen {
+  background: #d9f2fb;
+  color: #0b5a75;
+}
+
+.status-pill.status-busted {
+  background: #1c2430;
+  color: #fff;
+}
+
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-height: 3.4rem;
+  align-items: flex-start;
+}
+
+.playing-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  height: 3.4rem;
+  padding: 0 0.35rem;
+  border-radius: 0.5rem;
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: #fff;
+  background: #8a93a3;
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.55),
+    0 2px 5px rgb(28 36 48 / 0.25);
+  text-align: center;
+  line-height: 1.05;
+}
+
+.playing-card.modifier {
+  background: linear-gradient(150deg, #9b5de5, #6a2fb5);
+  font-size: 1.05rem;
+}
+
+.playing-card.freeze {
+  background: linear-gradient(150deg, #4cc9f0, #118ab2);
+  font-size: 0.78rem;
+  max-width: 3.6rem;
+}
+
+.playing-card.flip-three {
+  background: linear-gradient(150deg, #f2b134, #e4572e);
+  font-size: 0.78rem;
+  max-width: 3.6rem;
+}
+
+.playing-card.second-chance {
+  background: linear-gradient(150deg, #7fb069, #2e6b34);
+  font-size: 0.72rem;
+  max-width: 3.6rem;
+}
+
+.game-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.94rem;
+}
+
+.game-log li:first-child {
+  font-weight: 600;
+}
+
+.game-log li:not(:first-child) {
+  color: #5b6472;
+}
+
+.room-code {
+  letter-spacing: 0.18em;
+  color: #e4572e;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 30rem) {
+  .players-grid {
+    grid-template-columns: 1fr;
+  }
+
+  button.big-action {
+    flex: 1;
+    padding: 0.85rem 1rem;
+  }
+}
