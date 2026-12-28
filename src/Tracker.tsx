@@ -150,7 +150,7 @@ export default function Tracker({ onExit }: { onExit: () => void }) {
       <header className="app-header">
         <div>
           <h1>Flip 7 Tracker</h1>
-          <p>Players, rounds, scores, and running totals — first to the target wins.</p>
+          <p>Players, rounds, scores, and running totals. First to the target wins.</p>
         </div>
         <div className="actions" style={{ marginTop: 0 }}>
           <button type="button" className="ghost" onClick={onExit}>

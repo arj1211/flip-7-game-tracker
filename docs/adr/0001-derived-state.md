@@ -1,7 +1,7 @@
-# ADR 0001 — Store facts, derive views
+# ADR 0001: Store facts, derive views
 
 **Status:** Accepted (Phase 1, still in force)
-**Context:** [Phase 1 — The tracker](../phases/01-tracker.md)
+**Context:** [Phase 1: The tracker](../phases/01-tracker.md)
 
 ## Context
 
@@ -10,7 +10,7 @@ a points value per player. Users can edit or delete any past round. The UI
 needs totals, rankings, points-to-win, best round, bust counts, averages,
 the winner, and all-time wins across saved games.
 
-The obvious implementation caches aggregates — a running total per player,
+The obvious implementation caches aggregates, a running total per player,
 updated on each round entry. Every edit path then has to keep the cache
 consistent: edit a round, delete a round, add/remove a player mid-game,
 change the target score. Each is a chance for the leaderboard to disagree
@@ -20,8 +20,8 @@ the app exists to be trusted about numbers.
 ## Decision
 
 Store only facts: players, rounds, per-round points, target score, and a
-`continued` flag. Derive everything else — totals, standings, winner,
-per-player stats, all-time wins — as pure functions over those rows, computed
+`continued` flag. Derive everything else, totals, standings, winner,
+per-player stats, all-time wins, as pure functions over those rows, computed
 on demand (`src/domain.ts`: `totals`, `standings`, `winner`). Validation
 happens at the domain boundary on every mutation (name length, integer
 ranges, unknown player ids dropped), so stored state is always well-formed.
@@ -33,7 +33,7 @@ malformed or stale-schema data starts clean instead of crashing.
 
 - **Cached aggregates with invalidation.** Faster in theory; in practice a
   second source of truth and a bug farm across every edit path. The data is
-  at most 12 players × dozens of rounds — derivation is microseconds.
+  at most 12 players × dozens of rounds, derivation is microseconds.
 - **Event sourcing.** The round list already is the event log; formalizing
   it further buys nothing at this scale.
 - **Server database (the original hosted version).** Enables cross-device

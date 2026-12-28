@@ -8,7 +8,7 @@
  *
  * Real play relays messages through public MQTT brokers (see
  * mqttTransport.ts). Tests drive the exact same host/guest logic over
- * in-memory transports — no network involved.
+ * in-memory transports, no network involved.
  */
 
 import {

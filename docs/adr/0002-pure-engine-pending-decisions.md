@@ -1,7 +1,7 @@
-# ADR 0002 — Pure engine with pending decisions as explicit state
+# ADR 0002: Pure engine with pending decisions as explicit state
 
 **Status:** Accepted (Phase 2, still in force)
-**Context:** [Phase 2 — The engine](../phases/02-engine.md)
+**Context:** [Phase 2: The engine](../phases/02-engine.md)
 
 ## Context
 
@@ -13,8 +13,8 @@ validate it, and resume exactly where it left off.
 
 The same engine must drive bots, pass-and-play, and later an online host
 broadcasting state to guests. It must be deterministically testable,
-including nested scenarios like "Flip Three draws a Freeze, then a duplicate
-— the queued Freeze must not resolve."
+including nested scenarios like "Flip Three draws a Freeze, then a duplicate,
+the queued Freeze must not resolve."
 
 ## Decision
 

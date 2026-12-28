@@ -23,6 +23,6 @@ After the CI workflow has run at least once on a pull request:
      PRs tested against latest `main`).
 2. **Settings → Pages → Source: GitHub Actions** (already set).
 
-With branch protection on, nothing merges to `main` — and therefore
-nothing deploys — until lint, typecheck, all tests, coverage, build,
+With branch protection on, nothing merges to `main`, and therefore
+nothing deploys, until lint, typecheck, all tests, coverage, build,
 and e2e are green.

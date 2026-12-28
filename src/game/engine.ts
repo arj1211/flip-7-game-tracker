@@ -255,7 +255,7 @@ function resolveDraw(state: GameState, player: EnginePlayer, card: Card, inFlipT
         if (player.secondChance) {
           player.secondChance = false
           state.discard.push(card, { kind: 'secondChance' })
-          log(state, `${player.name} drew a duplicate ${card.value} — Second Chance saves them!`)
+          log(state, `${player.name} drew a duplicate ${card.value}. Second Chance saves them!`)
         } else {
           player.status = 'busted'
           player.roundScore = 0
@@ -267,7 +267,7 @@ function resolveDraw(state: GameState, player: EnginePlayer, card: Card, inFlipT
       player.numbers.push(card.value)
       log(state, `${player.name} drew ${card.value}.`)
       if (player.numbers.length >= 7) {
-        log(state, `${player.name} has 7 unique numbers — FLIP 7!`)
+        log(state, `${player.name} has 7 unique numbers. FLIP 7!`)
         endRound(state, player.id)
       }
       return
@@ -287,10 +287,10 @@ function resolveDraw(state: GameState, player: EnginePlayer, card: Card, inFlipT
       const targets = activePlayers(state).filter((p) => p.id !== player.id && !p.secondChance)
       if (targets.length === 0) {
         state.discard.push(card)
-        log(state, `${player.name} drew a second Second Chance — nobody can take it, discarded.`)
+        log(state, `${player.name} drew a second Second Chance. Nobody can take it, so it is discarded.`)
         return
       }
-      log(state, `${player.name} drew a Second Chance but already holds one — must pass it.`)
+      log(state, `${player.name} drew a Second Chance but already holds one and must pass it.`)
       state.pending = {
         type: 'secondChancePass',
         chooserId: player.id,
@@ -303,7 +303,7 @@ function resolveDraw(state: GameState, player: EnginePlayer, card: Card, inFlipT
       state.discard.push(card)
       if (inFlipThree) {
         state.queuedActions.push({ type: card.kind, chooserId: player.id })
-        log(state, `${player.name} drew ${cardLabel(card)} — it resolves after the Flip Three.`)
+        log(state, `${player.name} drew ${cardLabel(card)} , which resolves after the Flip Three.`)
         return
       }
       log(state, `${player.name} drew ${cardLabel(card)}.`)
@@ -344,7 +344,7 @@ function endRound(state: GameState, flip7PlayerId: string | null): void {
   } else {
     state.phase = 'roundEnd'
     if (top >= state.targetScore) {
-      log(state, `Tied at ${top} — another round decides it.`)
+      log(state, `Tied at ${top}. Another round decides it.`)
     } else {
       log(state, `Round ${state.round} over.`)
     }
@@ -457,7 +457,7 @@ export function startRound(state: GameState, rng: Rng = Math.random, deckOverrid
     player.bustCard = null
     player.roundScore = null
   }
-  log(next, `Round ${next.round} — dealing.`)
+  log(next, `Round ${next.round}: dealing.`)
   advance(next, rng)
   return next
 }

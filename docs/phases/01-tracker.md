@@ -1,4 +1,4 @@
-# Phase 1 — The tracker: derived state and local-first design
+# Phase 1 · The tracker: derived state and local-first design
 
 *Part 1 of a four-part build story. Next: [the engine](02-engine.md).*
 
@@ -6,7 +6,7 @@
 
 Flip 7 is a push-your-luck card game: draw number cards, bank before you draw
 a duplicate and bust, first to 200 across rounds wins. Playing with real
-cards, the annoying part is not the game — it is the bookkeeping. Five
+cards, the annoying part is not the game, it is the bookkeeping. Five
 players, a dozen rounds, running totals, who is winning, how far behind am I.
 Paper works until someone fat-fingers an addition in round nine and nobody
 notices until the "winner" is wrong.
@@ -15,7 +15,7 @@ So the first version was deliberately small: a score tracker. Add 2–12
 players, punch in each round's points (one-tap Bust buttons, blanks count as
 0), watch the leaderboard and points-to-win update live. Edit or delete a
 round when someone misreads their hand. Past games saved, all-time wins
-tallied, and a winner screen with spotlights, confetti, and fireworks —
+tallied, and a winner screen with spotlights, confetti, and fireworks,
 because if you are building a toy, build the celebration properly.
 
 It started life as a Muse Space (a hosted full-stack app with its own
@@ -26,8 +26,8 @@ forced the first real design decision of the project.
 ## Design decision: store facts, derive everything else
 
 The tracker stores exactly three things: players, rounds, and a points value
-per player per round. Everything a user sees beyond that — totals, rankings,
-points-to-win, best round, bust count, average, the winner, all-time wins —
+per player per round. Everything a user sees beyond that, totals, rankings,
+points-to-win, best round, bust count, average, the winner, all-time wins,
 is **computed from those rows on every render, never stored**.
 
 ```ts
@@ -45,8 +45,8 @@ Why this matters more than it looks:
 
 - **Edits are free and always correct.** Fix round 4 and every total,
   standing, and the winner update consistently, because there is no cached
-  aggregate to invalidate. The classic bug class of this kind of app —
-  "the leaderboard disagrees with the history" — is structurally impossible.
+  aggregate to invalidate. The classic bug class of this kind of app,
+  "the leaderboard disagrees with the history", is structurally impossible.
 - **The domain layer is pure functions.** `createGame`, `addRound`,
   `updateRound`, `totals`, `standings`, `winner` in `src/domain.ts` take a
   `Game` and return a new `Game` or a derived view. No React, no storage, no
@@ -79,7 +79,7 @@ Two details I cared about:
   history. For a family score tracker that is the right trade: zero
   infrastructure, zero privacy surface, works offline, deploys as static
   files. The moment I wanted cross-device history I would need identity and
-  a server — a different product with different costs.
+  a server, a different product with different costs.
 
 ## What failed
 
@@ -88,7 +88,7 @@ snapshot returned 403s even after granting the GitHub App access and
 re-authorizing from scratch. I misdiagnosed it as a read-only grant and
 nearly settled for manual zip-and-push. The actual root cause: the snapshot
 included `.github/workflows/deploy.yml`, and GitHub treats workflow files as
-a separate permission from ordinary contents — the app lacked it, so any push
+a separate permission from ordinary contents, the app lacked it, so any push
 touching `.github/workflows/` failed with a generic 403 that said nothing
 about workflows. Excluding that one file, the push succeeded immediately.
 
@@ -96,7 +96,7 @@ Lessons that stuck: a generic authorization error is not evidence about which
 permission is missing; bisect the payload before re-checking the grant; and
 verify write access with a trivial push before building a workflow on top of
 it. The workflow file itself I added manually through the GitHub UI, and that
-constraint shaped the repo ever since — proposed workflow sources live in
+constraint shaped the repo ever since, proposed workflow sources live in
 `docs/ci/` as `.yml.txt` files to be copied in by hand.
 
 **Nothing else, honestly.** Phase 1 was small and the derived-state design
@@ -105,13 +105,13 @@ The celebration screen took longer than the leaderboard. Worth it.
 
 ## What worked and why
 
-- **Pure domain + derived views** — the whole tracker logic is testable
+- **Pure domain + derived views**, the whole tracker logic is testable
   without rendering anything, and the UI (`src/Tracker.tsx`) is a thin shell
   over it.
-- **Static deploy** — GitHub Actions tests, builds, and deploys to Pages on
+- **Static deploy**, GitHub Actions tests, builds, and deploys to Pages on
   push to `main`. No server to patch, no bill, no cold starts. Vite's
   relative base path means the build works from any static host or sub-path.
-- **Boring storage** — one key, one JSON document, guarded parse. Boring is a
+- **Boring storage**, one key, one JSON document, guarded parse. Boring is a
   compliment for persistence code.
 
 ## Performance notes

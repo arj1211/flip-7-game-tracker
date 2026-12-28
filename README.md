@@ -1,23 +1,23 @@
-# Flip 7 — Tracker & Game
+# Flip 7: Tracker & Game
 
 **▶ Play it live: https://arj1211.github.io/flip-7-game-tracker/**
 
 A [Flip 7](https://theop.games/products/flip-7) companion with four modes,
-built as a static site with no backend — including online multiplayer where
+built as a static site with no backend, including online multiplayer where
 players in different households join by room code. That last part took three
 attempts and two architecture changes; the full story is documented below,
 failures included.
 
-- **Score tracker** — playing with real cards? Add 2–12 players, punch in
+- **Score tracker**, playing with real cards? Add 2–12 players, punch in
   each round's points (one-tap **Bust** buttons; blanks count as 0), and
   watch the leaderboard, running totals, and points-to-win update live.
   Rounds can be edited or deleted, past games are saved with an all-time
   wins tally, and the winner gets spotlights, confetti, and fireworks.
-- **Play vs bots** — a full digital game against 1–11 computer opponents
+- **Play vs bots**, a full digital game against 1–11 computer opponents
   that play threshold-based strategy.
-- **Local multiplayer** — 2–12 named players sharing one device,
+- **Local multiplayer**, 2–12 named players sharing one device,
   pass-and-play with a turn indicator.
-- **Online multiplayer** — create a room, share the 5-character code (or
+- **Online multiplayer**, create a room, share the 5-character code (or
   the `?room=CODE` join link), and friends join from their own devices,
   on their own networks.
 
@@ -26,17 +26,17 @@ First to the target score (200 by default) at the end of a round wins.
 ## The build story
 
 This project was built in four phases, each documented as a technical
-deep-dive — design decisions, tradeoffs, what failed and why:
+deep-dive, design decisions, tradeoffs, what failed and why:
 
-1. **[Phase 1 — The tracker](docs/phases/01-tracker.md)** — derived state,
+1. **[Phase 1: The tracker](docs/phases/01-tracker.md)**, derived state,
    local-first persistence, and a GitHub permissions debugging story.
-2. **[Phase 2 — The engine](docs/phases/02-engine.md)** — Flip 7 rules as a
+2. **[Phase 2: The engine](docs/phases/02-engine.md)**, Flip 7 rules as a
    pure state machine: pending decisions, injected randomness, 200 simulated
    games as a rule oracle.
-3. **[Phase 3 — WebRTC and the NAT wall](docs/phases/03-webrtc-failure.md)**
-   — online play that passed every test and failed across households.
+3. **[Phase 3: WebRTC and the NAT wall](docs/phases/03-webrtc-failure.md)**,
+   online play that passed every test and failed across households.
    STUN, TURN, and stale public credentials.
-4. **[Phase 4 — The MQTT relay](docs/phases/04-mqtt-relay.md)** — outbound
+4. **[Phase 4: The MQTT relay](docs/phases/04-mqtt-relay.md)**, outbound
    connections, broker cycling, port-443 brokers, and the cross-network
    acceptance test that finally passed.
 
@@ -49,17 +49,17 @@ reconnection, cost, and limitations.
 ## Architecture in one diagram
 
 The rules live in one pure, framework-free engine; every mode is a different
-way of feeding intents into it. Dependencies point down only — which is why
+way of feeding intents into it. Dependencies point down only, which is why
 the online transport could be ripped out and replaced (WebRTC → MQTT)
 without touching game logic.
 
 ```mermaid
 flowchart TD
     UI["UI (React)<br/>App · Tracker · GameTable · Online · LocalGame"]
-    SESS["Sessions — intent validation + state ownership<br/>LocalSession · HostSession · GuestSession"]
+    SESS["Sessions, intent validation + state ownership<br/>LocalSession · HostSession · GuestSession"]
     TRANS["Transport (online only)<br/>mqttTransport.ts → public MQTT brokers over WSS"]
-    ENG["Engine — pure rules, no I/O<br/>engine.ts"]
-    BOTS["Bots — policy over engine state<br/>bots.ts"]
+    ENG["Engine, pure rules, no I/O<br/>engine.ts"]
+    BOTS["Bots, policy over engine state<br/>bots.ts"]
     TRACK["Tracker domain + persistence<br/>domain.ts · storage.ts (localStorage)"]
 
     UI --> SESS
@@ -104,13 +104,13 @@ Key properties:
   (broadcasts carry only a card count); guests send intents, the host
   validates and broadcasts full public state.
 - **Tracker stores facts, derives views.** Totals, standings, and winner are
-  computed from round rows, never cached — editing history can never desync
+  computed from round rows, never cached, editing history can never desync
   the leaderboard. Data lives only in the browser's `localStorage`;
   playable games are not persisted.
 
 ## How online rooms work
 
-There is no backend of mine — the app deploys as a static site (GitHub
+There is no backend of mine, the app deploys as a static site (GitHub
 Pages). Online play relays messages through **public MQTT brokers** over
 secure WebSockets (`src/game/mqttTransport.ts`):
 
@@ -118,10 +118,10 @@ secure WebSockets (`src/game/mqttTransport.ts`):
   lives only in the host's browser tab. Guests send intents
   (hit / stay / choose target); the host validates that it is really
   that player's turn or decision, applies the engine, and broadcasts
-  the public state. Broadcasts never include deck order — only the
+  the public state. Broadcasts never include deck order, only the
   card count. (Hands are public information in Flip 7.)
 - Each browser only makes an **outbound** WSS connection to a broker,
-  so players in different households connect reliably — no NAT
+  so players in different households connect reliably, no NAT
   traversal, port forwarding, or same-network requirement. Brokers on
   **port 443** are tried first (Coreflux's public broker, then
   Shiftr's), because many networks and proxies block outbound
@@ -144,7 +144,7 @@ secure WebSockets (`src/game/mqttTransport.ts`):
   is not allowed.
 - **Privacy, honestly:** public brokers are shared, anonymous test
   services with no uptime guarantee. Game messages (names, hands,
-  scores — small JSON) are visible to the broker operator and to
+  scores, small JSON) are visible to the broker operator and to
   anyone who knows or guesses the room code; the code is the only
   secret. Fine for casual play with friends; don't put anything
   sensitive in your player name. `scripts/mqtt-smoke.mjs` checks
@@ -159,7 +159,7 @@ Each round, everyone is dealt one face-up card in turn order, resolving
 action cards as dealt. On your turn, **Hit** to draw or **Stay** to bank
 your round score. A duplicate number busts you (0 for the round) unless
 you hold a Second Chance, which discards the duplicate and saves you.
-Second Chance: max one held — draw another and you must pass it to an
+Second Chance: max one held, draw another and you must pass it to an
 active player without one (or discard it if nobody can take it).
 **Freeze** makes a target bank and leave the round. **Flip Three** makes
 a target draw three cards one at a time, stopping early on a bust or
@@ -187,39 +187,39 @@ npm run preview  # preview the production build
 (lint, typecheck, coverage, build, and e2e as separate checks; deploy is
 gated on them):
 
-- **Unit** (`src/game/engine.test.ts`, `src/domain.test.ts`) — deck
+- **Unit** (`src/game/engine.test.ts`, `src/domain.test.ts`), deck
   composition, busts, Second Chance save/pass/discard, Freeze, Flip Three
   (including queued actions and early bust stop), Flip 7 bonus, scoring
   order with x2/plus modifiers, game-end and tie-continue, deck
   reshuffle, and bot hit/stay thresholds and target choices.
-- **Simulation / integration** (`src/game/simulation.test.ts`) — 200+
+- **Simulation / integration** (`src/game/simulation.test.ts`), 200+
   seeded bot-vs-bot full games across 2/4/8/12 players asserting
   termination, winner ≥ target, totals equal independently recomputed
   round scores, and invariants at every step (no duplicate numbers, card
   counts never exceed deck composition, no negative scores). Also
   scripted-human local games driven through `LocalSession`, the same
   intent layer the UI uses.
-- **Online protocol** (`src/game/protocol.test.ts`) — host/guest logic
+- **Online protocol** (`src/game/protocol.test.ts`), host/guest logic
   (`HostSession`/`GuestSession` in `src/game/protocol.ts`) over an
   in-memory mock transport: join/lobby sync, host start, out-of-turn
   intent rejection, identical public state for all guests, deck order
   never on the wire, guest disconnect auto-stay, host-left
   notification, full-room and late-join rejection.
-- **MQTT transport** (`src/game/mqttTransport.test.ts`) — the real
+- **MQTT transport** (`src/game/mqttTransport.test.ts`), the real
   MQTT adapter over an in-memory fake broker (topic routing, retained
   presence, last-will): host + 2 guests through a full game, guest
   drop via LWT, clean leave, host drop/close host-left, room-code
   collision, broker fallback and guest broker-cycling, and
   room-not-found vs broker-unreachable errors. `Online.tsx` is a thin
   UI adapter over this tested logic.
-- **UI play tests** (`src/App.test.tsx`, Testing Library + jsdom) —
+- **UI play tests** (`src/App.test.tsx`, Testing Library + jsdom),
   render the app, navigate mode select, set up vs-bots and local games,
   click Hit/Stay, resolve a target picker, reach the round summary and
   next round.
-- **Coverage** — `npm run test:coverage` (Vitest v8) reports coverage for
+- **Coverage**, `npm run test:coverage` (Vitest v8) reports coverage for
   the engine, bots, protocol, local session, and tracker domain
   (currently ~92% statements / ~95% lines on game logic).
-- **E2E** (`tests/e2e/play.spec.ts`, Playwright) — mode select, vs-bots
+- **E2E** (`tests/e2e/play.spec.ts`, Playwright), mode select, vs-bots
   and local game start, tracker setup, and the `?room=` deep link
   against the production build. Run locally:
 
@@ -243,9 +243,9 @@ every push to `main`, gated on the same checks. Enable Pages once under
 relative base path, so the build also works from any static host or
 sub-path. Online rooms need no server configuration. Proposed workflow
 sources are mirrored in `docs/ci/` (workflow files themselves must be added
-manually — see [Phase 1](docs/phases/01-tracker.md#what-failed)).
+manually, see [Phase 1](docs/phases/01-tracker.md#what-failed)).
 
 ## Tech stack
 
 React 19, TypeScript, Vite, Vitest, Playwright, MQTT.js, oxlint.
-Runtime dependencies: `react`, `react-dom`, `mqtt` — that's the list.
+Runtime dependencies: `react`, `react-dom`, `mqtt`, that's the list.

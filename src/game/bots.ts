@@ -39,7 +39,7 @@ export function botShouldHit(state: GameState, playerId: string): boolean {
   const others = state.players.filter((p) => p.id !== playerId)
   const bestOther = Math.max(...others.map(projectedTotal))
 
-  // Endgame lock: safely over the target and ahead of everyone — bank it.
+  // Endgame lock: safely over the target and ahead of everyone, so bank it.
   if (myProjected >= state.targetScore && myProjected > bestOther) return false
   // Must hit: someone is already at/over the target (banked, or from a
   // tied previous round) and staying would leave us behind them.

@@ -14,7 +14,7 @@ import GameTable from './GameTable'
 
 /**
  * Online multiplayer UI: a thin MQTT adapter over the transport-agnostic
- * host/guest protocol in protocol.ts. No backend of our own — messages
+ * host/guest protocol in protocol.ts. No backend of our own: messages
  * relay through public MQTT brokers over secure WebSockets (see
  * mqttTransport.ts), so players in different households can join with
  * just a room code. The host's tab runs the authoritative engine and
@@ -215,7 +215,7 @@ export default function OnlineGame({
         {role === 'host' ? (
           <>
             <p className="muted">
-              Share the code or link with your players. Keep this tab open — the game runs here,
+              Share the code or link with your players. Keep this tab open. The game runs here,
               and closing it ends the room for everyone.
             </p>
             <div className="inline-form">

@@ -1,4 +1,4 @@
-# Flip 7 — raw metrics (gathered 2026-12-28, v2.1.1)
+# Flip 7: raw metrics (gathered 2026-12-28, v2.1.1)
 
 Methods noted per section. Local tree: `~/workspace/projects/flip-7-game-tracker`.
 
@@ -46,7 +46,7 @@ Layer rollup (non-test): engine+bots 699; sessions/protocol 429; transport 574; 
 |---|---:|---:|---:|
 | dist/assets/index-*.js | 608,364 B (608.36 kB) | 183.91 kB | 181,995 B |
 | dist/assets/index-*.css | 9,918 B | 2.98 kB | 3,021 B |
-| dist/index.html | 0.64 kB | 0.39 kB | — |
+| dist/index.html | 0.64 kB | 0.39 kB | n/a |
 
 Single JS chunk (no code-splitting); Vite warns >500 kB.
 Chunk composition estimate: `node_modules/mqtt/dist/mqtt.min.js` alone is 340 kB minified
@@ -67,7 +67,7 @@ not a bundle-analyzer attribution.
 | simulation.test.ts | 8 (incl. 200 seeded bot-vs-bot games: 50 each at 2/4/8/12 players) |
 | App.test.tsx | 8 |
 
-E2E: 5 Playwright specs (tests/e2e/play.spec.ts) — mode select, vs bots, local multiplayer,
+E2E: 5 Playwright specs (tests/e2e/play.spec.ts), mode select, vs bots, local multiplayer,
 tracker setup, online screen + room deep link.
 
 Coverage (statements / branch / functions / lines):
@@ -104,7 +104,7 @@ Full-state broadcast (`{type:'state'}`):
 Small messages: join ≈77 B; welcome ≈100 B; intent hit/stay ≈79 B; intent target ≈98 B;
 lobby 2p ≈214 B, 12p ≈830 B.
 Takeaway: worst-case broadcast ~5.4 kB; typical 2–6 player mid-game ~2–4 kB; intents <100 B.
-Log is the single biggest component at cap (~1.5 kB) — trimming log from broadcasts is an
+Log is the single biggest component at cap (~1.5 kB), trimming log from broadcasts is an
 easy future optimization.
 
 ## 5. MQTT broker smoke (`node scripts/mqtt-smoke.mjs`, from this VM via egress proxy, 2026-12-28)
@@ -132,8 +132,8 @@ seconds" in live test (host phone network ↔ cloud browser, 2026-12-28 ~13:26 E
 
 ## 7. Dependencies (package.json / package-lock.json)
 
-- Runtime: 3 — react, react-dom, mqtt.
-- Dev: 13 — vite, typescript, vitest, @vitest/coverage-v8, @playwright/test,
+- Runtime: 3, react, react-dom, mqtt.
+- Dev: 13, vite, typescript, vitest, @vitest/coverage-v8, @playwright/test,
   @testing-library/react, jsdom, oxlint, @vitejs/plugin-react, @types/* (3), https-proxy-agent.
 - Transitive packages in lockfile: 215 `node_modules/` entries.
 - node_modules on disk: 225 MB (mostly Playwright/tooling; not shipped).

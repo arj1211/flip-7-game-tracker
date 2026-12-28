@@ -3,7 +3,7 @@
  *
  * Storage is deliberately boring: a game owns its players and rounds, and
  * each round owns a points value per player. Everything a user sees beyond
- * that — totals, rankings, the winner, per-player stats, all-time wins — is
+ * that (totals, rankings, the winner, per-player stats, all-time wins) is
  * derived from those rows, never stored, so editing or deleting a round can
  * never leave a cached total out of sync.
  */

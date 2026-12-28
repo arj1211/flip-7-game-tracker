@@ -1,7 +1,7 @@
-# ADR 0003 — Host-authoritative online play with full-state broadcast
+# ADR 0003: Host-authoritative online play with full-state broadcast
 
 **Status:** Accepted (Phase 3, survived the transport replacement)
-**Context:** [Phase 3 — WebRTC and the NAT wall](../phases/03-webrtc-failure.md)
+**Context:** [Phase 3: WebRTC and the NAT wall](../phases/03-webrtc-failure.md)
 
 ## Context
 
@@ -11,7 +11,7 @@ site on GitHub Pages, no backend budget or appetite for operating one,
 2–12 players, turn-based, state is a few KB, hands are public information,
 deck order is the only secret.
 
-Separately: when state changes, guests need updates — as diffs/events, or as
+Separately: when state changes, guests need updates, as diffs/events, or as
 complete snapshots.
 
 ## Decision
@@ -24,7 +24,7 @@ decision ownership, legal targets), applies the engine, and broadcasts.
 **Broadcasts are full public state**, every time: `toPublicState` strips the
 deck to `deckCount`. No diffs, no event protocol. The protocol layer
 (`src/game/protocol.ts`) depends only on a `TransportConnection` interface,
-so the transport underneath can be replaced without protocol changes — which
+so the transport underneath can be replaced without protocol changes, which
 is exactly what happened in Phase 4.
 
 ## Alternatives considered
