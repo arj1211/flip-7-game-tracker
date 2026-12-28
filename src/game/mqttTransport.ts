@@ -23,6 +23,13 @@ import mqtt from 'mqtt'
 import { isMessage, type Message, type TransportConnection } from './protocol'
 
 export const MQTT_BROKERS = [
+  // Port-443 brokers first: many networks/proxies block outbound WSS to
+  // nonstandard ports (8084/8884), but 443 looks like ordinary HTTPS.
+  // Verified live 2026-12-28 (round-trip + retained + LWT): Coreflux
+  // anonymous, Shiftr with its public shared credentials.
+  'wss://iot.coreflux.cloud:443/mqtt',
+  'wss://public:public@public.cloud.shiftr.io:443/mqtt',
+  // Nonstandard-port fallbacks (proven from unrestricted networks).
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
 ] as const
