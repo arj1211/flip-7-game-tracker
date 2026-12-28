@@ -28,12 +28,14 @@ brokers** over secure WebSockets (`src/game/mqttTransport.ts`):
   that player's turn or decision, applies the engine, and broadcasts
   the public state. Broadcasts never include deck order — only the
   card count. (Hands are public information in Flip 7.)
-- Each browser only makes an **outbound** WSS connection to a broker
-  (EMQX's public broker first, HiveMQ's as fallback), so players in
-  different households connect reliably — no NAT traversal, port
-  forwarding, or same-network requirement. This replaced an earlier
-  PeerJS/WebRTC transport, which timed out across households because
-  free TURN relays are unreliable.
+- Each browser only makes an **outbound** WSS connection to a broker,
+  so players in different households connect reliably — no NAT
+  traversal, port forwarding, or same-network requirement. Brokers on
+  **port 443** are tried first (Coreflux's public broker, then
+  Shiftr's), because many networks and proxies block outbound
+  connections to nonstandard ports; EMQX (8084) and HiveMQ (8884) are
+  fallbacks. This replaced an earlier PeerJS/WebRTC transport, which
+  timed out across households because free TURN relays are unreliable.
 - Rooms live on topics namespaced by the 5-character room code
   (`flip7/v1/<CODE>/…`). The host claims the code by publishing a
   retained presence message (retrying with a new code on collision);
