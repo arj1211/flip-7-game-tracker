@@ -39,6 +39,8 @@ function assertInvariants(state: GameState): void {
     if (player.numbers.length > 7) fail('more than 7 numbers')
     if (player.total < 0) fail('negative total')
     if (player.roundScore !== null && player.roundScore < 0) fail('negative round score')
+    if (player.bustCard !== null && player.status !== 'busted') fail('bust card without bust')
+    if (player.bustCard !== null && !player.numbers.includes(player.bustCard)) fail('bust card not a duplicate')
     const modifierLabels = player.modifiers.map(cardLabel)
     if (new Set(modifierLabels).size !== modifierLabels.length) fail('duplicate modifier')
   }
@@ -55,6 +57,7 @@ function assertInvariants(state: GameState): void {
     for (const value of player.numbers) countCard({ kind: 'number', value })
     for (const card of player.modifiers) countCard(card)
     if (player.secondChance) countCard({ kind: 'secondChance' })
+    if (player.bustCard !== null) countCard({ kind: 'number', value: player.bustCard })
   }
   if (state.pending) {
     if (state.pending.validTargetIds.length === 0) fail('pending with no targets')

@@ -37,6 +37,8 @@ export interface EnginePlayer {
   /** Plus modifiers and the x2, in the order drawn. */
   modifiers: Card[]
   secondChance: boolean
+  /** Duplicate number card that busted this player; shown in hand. Null otherwise. */
+  bustCard: number | null
   total: number
   /** Banked score for the current round once out of it; null while active. */
   roundScore: number | null
@@ -170,6 +172,7 @@ export function createEngineGame(players: PlayerSeed[], targetScore = 200): Game
       numbers: [],
       modifiers: [],
       secondChance: false,
+      bustCard: null,
       total: 0,
       roundScore: null,
     })),
@@ -217,6 +220,7 @@ function cardsInHands(state: GameState): Card[] {
     for (const value of player.numbers) held.push({ kind: 'number', value })
     held.push(...player.modifiers)
     if (player.secondChance) held.push({ kind: 'secondChance' })
+    if (player.bustCard !== null) held.push({ kind: 'number', value: player.bustCard })
   }
   return held
 }
@@ -255,7 +259,7 @@ function resolveDraw(state: GameState, player: EnginePlayer, card: Card, inFlipT
         } else {
           player.status = 'busted'
           player.roundScore = 0
-          state.discard.push(card)
+          player.bustCard = card.value
           log(state, `${player.name} drew a duplicate ${card.value} and busts!`)
         }
         return
@@ -450,6 +454,7 @@ export function startRound(state: GameState, rng: Rng = Math.random, deckOverrid
     player.numbers = []
     player.modifiers = []
     player.secondChance = false
+    player.bustCard = null
     player.roundScore = null
   }
   log(next, `Round ${next.round} — dealing.`)

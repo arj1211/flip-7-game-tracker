@@ -36,6 +36,15 @@ public PeerJS broker:
 - Lobby: the host sets the target score and starts the game once at least
   2 players (max 12) have joined. Joining after the game starts is not
   allowed.
+- NAT traversal uses Google STUN plus the public
+  [OpenRelay](https://www.metered.ca/tools/openrelay/) TURN relay as a
+  fallback (`src/game/peer.ts`), because STUN alone cannot traverse
+  symmetric NATs and guests would time out joining. When a direct
+  peer-to-peer path is impossible, game data (small JSON state updates)
+  relays through that public TURN server. The relay uses OpenRelay's
+  well-known public credentials; if they are ever revoked or
+  rate-limited, online play may fail on restrictive networks until the
+  credentials in `peer.ts` are replaced.
 
 ## Rules implemented
 
