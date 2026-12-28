@@ -6,9 +6,9 @@
  * against the engine and broadcasts the public state (hands are public
  * in Flip 7; the deck is only ever a count).
  *
- * Real play uses PeerJS WebRTC connections adapted to TransportConnection
- * (see Online.tsx). Tests drive the exact same host/guest logic over an
- * in-memory transport — no WebRTC involved.
+ * Real play relays messages through public MQTT brokers (see
+ * mqttTransport.ts). Tests drive the exact same host/guest logic over
+ * in-memory transports — no network involved.
  */
 
 import {

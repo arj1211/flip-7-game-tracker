@@ -14,6 +14,7 @@ export default defineConfig({
         'src/game/engine.ts',
         'src/game/bots.ts',
         'src/game/protocol.ts',
+        'src/game/mqttTransport.ts',
         'src/game/localSession.ts',
         'src/domain.ts',
       ],
